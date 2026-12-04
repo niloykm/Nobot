@@ -1,9 +1,5 @@
 import { useState } from "react";
-import { 
-  Check, 
-  CreditCard, 
-  Sliders
-} from "lucide-react";
+import { Check, CreditCard, Sliders } from "lucide-react";
 
 export default function PricingSection({ onOpenApiKeyModal }) {
   const [requestVolume, setRequestVolume] = useState(2500000); // 2.5M default
@@ -12,7 +8,7 @@ export default function PricingSection({ onOpenApiKeyModal }) {
     if (requests <= 100000) return 0;
     if (requests <= 2500000) return 49;
     const overage = requests - 2500000;
-    const overageCost = (overage / 1000) * 0.40;
+    const overageCost = (overage / 1000) * 0.4;
     return Math.round(49 + overageCost);
   };
 
@@ -22,18 +18,22 @@ export default function PricingSection({ onOpenApiKeyModal }) {
   };
 
   return (
-    <section id="pricing" className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-zinc-900">
+    <section
+      id="pricing"
+      className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-zinc-900"
+    >
       <div className="max-w-3xl mb-10">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-emerald-400 mb-3">
           <CreditCard className="w-3.5 h-3.5 stroke-[1.5]" />
-          <span>TRANSPARENT DEVELOPER PRICING</span>
+          <span>ILLUSTRATIVE PRICING MODEL (DEMO)</span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-100 font-sans">
-          Simple Per-Request Billing. Zero Overage Shocks.
+          Conceptual Request-Volume Estimator
         </h2>
         <p className="text-sm sm:text-base text-zinc-400 mt-2">
-          Start building for free. Scale to billions of requests without hidden enterprise contracts 
-          or mandatory sales calls.
+          Interactive billing model mockup illustrating how per-request tiers
+          would scale. NoBot is currently a free open-source client-side
+          telemetry sandbox with no paid plans or hosted billing.
         </p>
       </div>
 
@@ -41,57 +41,69 @@ export default function PricingSection({ onOpenApiKeyModal }) {
       <div className="mb-12 p-6 bg-zinc-900/80 border border-zinc-800 rounded-lg">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
-            <div className="text-xs font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+            <label
+              htmlFor="request-volume-slider"
+              className="text-xs font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-1.5"
+            >
               <Sliders className="w-3.5 h-3.5 text-emerald-400 stroke-[1.5]" />
-              Interactive Volume Calculator
-            </div>
+              Simulated Volume Estimator (Demo)
+            </label>
             <div className="text-sm text-zinc-300 mt-1">
-              Estimate your monthly bill based on expected protected request volume:
+              Adjust simulated monthly request volume to preview illustrative
+              tier pricing:
             </div>
           </div>
-          <div className="text-right">
+          <div className="text-left sm:text-right">
             <div className="text-2xl sm:text-3xl font-bold font-mono text-emerald-400 tabular-nums">
               ${calculateCost(requestVolume)}
               <span className="text-xs text-zinc-400 font-normal"> / mo</span>
             </div>
             <div className="text-xs font-mono text-zinc-500">
-              {requestVolume <= 100000 ? "Free tier covered" : `$0.0004 / request overage`}
+              {requestVolume <= 100000
+                ? "Free sandbox tier range"
+                : "$0.0004 / simulated request overage"}
             </div>
           </div>
         </div>
 
         <div className="space-y-3">
           <input
+            id="request-volume-slider"
             type="range"
             min="100000"
             max="15000000"
             step="100000"
             value={requestVolume}
             onChange={(e) => setRequestVolume(Number(e.target.value))}
+            aria-label="Estimated monthly simulated request volume"
+            aria-valuetext={`${formattedRequests(requestVolume)} requests per month`}
             className="w-full h-2 bg-zinc-950 rounded-lg appearance-none cursor-pointer accent-emerald-500"
           />
           <div className="flex justify-between text-xs font-mono text-zinc-400">
-            <span>100k req/mo (Free)</span>
-            <span className="text-emerald-400 font-semibold">{formattedRequests(requestVolume)} requests</span>
+            <span>100k req/mo</span>
+            <span className="text-emerald-400 font-semibold">
+              {formattedRequests(requestVolume)} requests
+            </span>
             <span>15M req/mo</span>
           </div>
         </div>
       </div>
 
-      {/* 3 Pricing Cards */}
+      {/* 3 Illustrative Tier Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Tier 1: Hobbyist */}
+        {/* Tier 1: Sandbox / Hobby */}
         <div className="bg-zinc-900/60 border border-zinc-800 rounded-lg p-6 flex flex-col justify-between">
           <div>
             <div className="flex justify-between items-center mb-2">
-              <h3 className="text-lg font-semibold text-zinc-100">Hobbyist</h3>
+              <h3 className="text-lg font-semibold text-zinc-100">
+                Local Sandbox
+              </h3>
               <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-zinc-800 text-zinc-300 border border-zinc-700">
-                Forever Free
+                Open Source
               </span>
             </div>
             <p className="text-xs text-zinc-400 mb-4">
-              For indie hackers, developers, and side-projects.
+              Available today as a client-side browser telemetry prototype.
             </p>
             <div className="text-3xl font-bold font-mono text-zinc-100 mb-6">
               $0 <span className="text-xs text-zinc-500 font-normal">/ month</span>
@@ -100,138 +112,153 @@ export default function PricingSection({ onOpenApiKeyModal }) {
             <ul className="space-y-2.5 text-xs font-mono text-zinc-300">
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>100,000 requests / month</span>
+                <span>Client-side Canvas &amp; WebGL probes</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>1 project domain</span>
+                <span>Pointer entropy &amp; webdriver checks</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>Default edge bot heuristic rules</span>
+                <span>3 simulated threat profiles</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>WASM PoW challenge engine</span>
+                <span>Zero external network telemetry</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>Community Discord support</span>
+                <span>MIT-licensed GitHub source</span>
               </li>
             </ul>
           </div>
 
           <button
+            type="button"
             onClick={onOpenApiKeyModal}
-            className="mt-8 w-full py-2.5 px-3 rounded-md bg-zinc-800 hover:bg-zinc-750 text-zinc-100 text-xs font-mono font-semibold transition-colors border border-zinc-700"
+            className="mt-8 w-full py-2.5 px-3 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-mono font-semibold transition-colors border border-zinc-700"
           >
-            Get Free API Key
+            Preview Demo Key
           </button>
         </div>
 
-        {/* Tier 2: Pro (Featured) */}
+        {/* Tier 2: Pro (Conceptual) */}
         <div className="bg-zinc-900 border-2 border-emerald-500/80 rounded-lg p-6 flex flex-col justify-between relative shadow-xl">
           <div className="absolute -top-3 left-6 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500 text-zinc-950 uppercase tracking-wider">
-            Most Popular for Production
+            Illustrative Pro Tier
           </div>
 
           <div>
             <div className="flex justify-between items-center mb-2 mt-1">
-              <h3 className="text-lg font-semibold text-zinc-100">Pro Developer</h3>
+              <h3 className="text-lg font-semibold text-zinc-100">
+                Pro Concept
+              </h3>
               <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-emerald-950 text-emerald-400 border border-emerald-800/80">
-                Self-Serve
+                Mockup
               </span>
             </div>
             <p className="text-xs text-zinc-400 mb-4">
-              For growing apps, SaaS platforms, and e-commerce stores.
+              Conceptual model for mid-volume web apps and SaaS storefronts.
             </p>
             <div className="text-3xl font-bold font-mono text-zinc-100 mb-6">
-              $49 <span className="text-xs text-zinc-500 font-normal">/ month</span>
+              $49{" "}
+              <span className="text-xs text-zinc-500 font-normal">
+                / mo (est.)
+              </span>
             </div>
 
             <ul className="space-y-2.5 text-xs font-mono text-zinc-200">
               <li className="flex items-center gap-2 font-semibold text-emerald-300">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>2,500,000 requests included</span>
+                <span>2,500,000 modeled requests</span>
               </li>
               <li className="flex items-center gap-2 text-zinc-400">
-                <span className="text-zinc-500 pl-6 text-[11px]">$0.0004 / req beyond 2.5M</span>
+                <span className="text-zinc-500 pl-6 text-[11px]">
+                  $0.0004 / req modeled overage
+                </span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>Unlimited domains &amp; API keys</span>
+                <span>Multi-domain policy presets</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>Custom JA4 &amp; ASN firewall rules</span>
+                <span>Custom ASN &amp; header rules</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>Real-time webhook threat alerts</span>
+                <span>Webhook verdict payload format</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>99.99% Edge Uptime SLA</span>
+                <span>Configurable threshold tuning</span>
               </li>
             </ul>
           </div>
 
           <button
+            type="button"
             onClick={onOpenApiKeyModal}
-            className="mt-8 w-full py-2.5 px-3 rounded-md bg-emerald-500 hover:bg-emerald-450 text-zinc-950 text-xs font-mono font-bold transition-colors shadow-sm"
+            className="mt-8 w-full py-2.5 px-3 rounded-md bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-mono font-bold transition-colors shadow-sm"
           >
-            Start 14-Day Free Pro Trial
+            Preview Demo Key
           </button>
         </div>
 
-        {/* Tier 3: Enterprise */}
+        {/* Tier 3: Enterprise (Conceptual) */}
         <div className="bg-zinc-900/60 border border-zinc-800 rounded-lg p-6 flex flex-col justify-between">
           <div>
             <div className="flex justify-between items-center mb-2">
-              <h3 className="text-lg font-semibold text-zinc-100">Enterprise High-Scale</h3>
+              <h3 className="text-lg font-semibold text-zinc-100">
+                High-Scale Concept
+              </h3>
               <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-zinc-800 text-zinc-300 border border-zinc-700">
-                High Volume
+                Mockup
               </span>
             </div>
             <p className="text-xs text-zinc-400 mb-4">
-              For top-tier web scale, fintech, and critical infrastructure.
+              Illustrative high-volume tier for API gateways and custom edge
+              rules.
             </p>
             <div className="text-3xl font-bold font-mono text-zinc-100 mb-6">
-              $499 <span className="text-xs text-zinc-500 font-normal">/ month</span>
+              $499{" "}
+              <span className="text-xs text-zinc-500 font-normal">
+                / mo (est.)
+              </span>
             </div>
 
             <ul className="space-y-2.5 text-xs font-mono text-zinc-300">
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>50,000,000 requests included</span>
+                <span>50,000,000 modeled requests</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>Dedicated edge compute tenancy</span>
+                <span>Dedicated edge policy isolation</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>Custom PoW difficulty thresholds</span>
+                <span>Custom challenge difficulty curves</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>AWS / Cloudflare Private VPC Peering</span>
+                <span>SIEM &amp; audit log streaming</span>
               </li>
               <li className="flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
-                <span>24/7 Dedicated Slack &amp; PagerDuty</span>
+                <span>Custom rate-limit burst windows</span>
               </li>
             </ul>
           </div>
 
           <button
+            type="button"
             onClick={onOpenApiKeyModal}
-            className="mt-8 w-full py-2.5 px-3 rounded-md bg-zinc-800 hover:bg-zinc-750 text-zinc-100 text-xs font-mono font-semibold transition-colors border border-zinc-700"
+            className="mt-8 w-full py-2.5 px-3 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-mono font-semibold transition-colors border border-zinc-700"
           >
-            Provision Enterprise Tenant
+            Preview Demo Key
           </button>
         </div>
-
       </div>
     </section>
   );

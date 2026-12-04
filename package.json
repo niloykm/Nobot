@@ -2,7 +2,7 @@
   "name": "nobot",
   "private": true,
   "version": "1.0.0",
-  "description": "Invisible Bot Detection & Automated Threat Mitigation for Modern Web Applications & APIs",
+  "description": "Interactive client-side bot-detection and browser telemetry sandbox",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,9 +12,7 @@
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.0.6",
-    "canvas-confetti": "^1.9.4",
     "lucide-react": "^1.25.0",
-    "playwright": "^1.61.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwindcss": "^4.0.6"
@@ -29,6 +27,7 @@
     "eslint-plugin-react-hooks": "^5.0.0",
     "eslint-plugin-react-refresh": "^0.4.18",
     "globals": "^15.14.0",
+    "playwright": "^1.61.1",
     "vite": "^6.1.0"
   }
 }

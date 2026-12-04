@@ -1,100 +1,252 @@
-const { chromium } = require('playwright');
-const { spawn } = require('child_process');
+const fs = require("fs");
+const path = require("path");
+const { spawn } = require("child_process");
+const { chromium } = require("playwright");
+
+const PORT = 4173;
+const BASE_URL = `http://localhost:${PORT}`;
+const SCREENSHOT_DIR = process.env.SMOKE_SCREENSHOT_DIR || "";
+
+async function waitForServer(url, timeoutMs = 15000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+    } catch {
+      // Server still booting
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`Timed out waiting for preview server at ${url}`);
+}
+
+async function checkViewportAudit(page, label) {
+  const metrics = await page.evaluate(() => {
+    const html = document.documentElement;
+    const brokenImages = Array.from(document.querySelectorAll("img"))
+      .filter((img) => !img.complete || img.naturalWidth === 0)
+      .map((img) => img.getAttribute("src") || img.alt || "unknown");
+
+    const unlabeledInputs = Array.from(
+      document.querySelectorAll("input, select, textarea")
+    )
+      .filter((el) => {
+        if (el.type === "hidden") return false;
+        const hasAriaLabel = Boolean(el.getAttribute("aria-label")?.trim());
+        const hasAriaLabelledBy = Boolean(
+          el.getAttribute("aria-labelledby")?.trim()
+        );
+        const hasTitle = Boolean(el.getAttribute("title")?.trim());
+        const id = el.getAttribute("id");
+        const hasExplicitLabel = id
+          ? Boolean(document.querySelector(`label[for="${CSS.escape(id)}"]`))
+          : false;
+        const hasWrappingLabel = Boolean(el.closest("label"));
+        return !(
+          hasAriaLabel ||
+          hasAriaLabelledBy ||
+          hasTitle ||
+          hasExplicitLabel ||
+          hasWrappingLabel
+        );
+      })
+      .map((el) => el.outerHTML.slice(0, 120));
+
+    return {
+      scrollWidth: html.scrollWidth,
+      clientWidth: html.clientWidth,
+      innerWidth: window.innerWidth,
+      brokenImages,
+      unlabeledInputs,
+    };
+  });
+
+  if (metrics.scrollWidth !== metrics.innerWidth || metrics.scrollWidth > metrics.clientWidth) {
+    throw new Error(
+      `[${label}] Horizontal overflow detected: scrollWidth=${metrics.scrollWidth}, innerWidth=${metrics.innerWidth}, clientWidth=${metrics.clientWidth}`
+    );
+  }
+  if (metrics.brokenImages.length > 0) {
+    throw new Error(
+      `[${label}] Broken images: ${metrics.brokenImages.join(", ")}`
+    );
+  }
+  if (metrics.unlabeledInputs.length > 0) {
+    throw new Error(
+      `[${label}] Unlabeled inputs: ${metrics.unlabeledInputs.join("; ")}`
+    );
+  }
+
+  console.log(
+    `[${label}] OK: scrollWidth=${metrics.scrollWidth}, innerWidth=${metrics.innerWidth}, brokenImages=0, unlabeledInputs=0`
+  );
+}
 
 async function run() {
   console.log("Starting vite preview...");
-  const preview = spawn('npx', ['vite', 'preview', '--port', '4173'], { stdio: 'pipe' });
-
-  // Wait 2 seconds for server to start
-  await new Promise(r => setTimeout(r, 2000));
+  const preview = spawn(
+    "npx",
+    ["vite", "preview", "--port", String(PORT), "--strictPort"],
+    { stdio: "pipe" }
+  );
 
   const browser = await chromium.launch();
-  let errors = [];
+  const consoleErrors = [];
+  const pageErrors = [];
+  const failedRequests = [];
 
   try {
-    const page = await browser.newPage();
+    await waitForServer(BASE_URL);
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    const page = await context.newPage();
 
-    page.on('console', msg => {
-      if (msg.type() === 'error') {
-        console.error('Browser console error:', msg.text());
-        errors.push(msg.text());
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on("pageerror", (err) => {
+      pageErrors.push(err.message);
+    });
+    page.on("response", (res) => {
+      if (res.status() >= 400 && res.url().startsWith(BASE_URL)) {
+        failedRequests.push(`${res.status()} ${res.url()}`);
+      }
+    });
+    page.on("requestfailed", (req) => {
+      if (req.url().startsWith(BASE_URL)) {
+        failedRequests.push(`FAILED ${req.url()}: ${req.failure()?.errorText || "unknown"}`);
       }
     });
 
-    page.on('pageerror', err => {
-      console.error('Page error:', err.message);
-      errors.push(err.message);
-    });
+    await page.goto(BASE_URL, { waitUntil: "networkidle" });
 
-    console.log("Navigating to http://localhost:4173...");
-    await page.goto('http://localhost:4173', { waitUntil: 'networkidle' });
+    // Check favicon link
+    const faviconType = await page.getAttribute('link[rel="icon"]', "type");
+    const faviconHref = await page.getAttribute('link[rel="icon"]', "href");
+    if (faviconType !== "image/png" || faviconHref !== "/favicon.png") {
+      throw new Error(
+        `Unexpected favicon attributes: type=${faviconType}, href=${faviconHref}`
+      );
+    }
+    const faviconRes = await page.request.get(`${BASE_URL}/favicon.png`);
+    if (faviconRes.status() !== 200) {
+      throw new Error(`Favicon fetch returned ${faviconRes.status()}`);
+    }
 
-    // 1. Desktop Test (1440x900)
+    // 1. Desktop 1440x900
     await page.setViewportSize({ width: 1440, height: 900 });
-    console.log("Testing 1440px Desktop layout...");
-    await page.screenshot({ path: '/home/niloykumarmohonta/.gemini/antigravity/brain/7d5b3759-9523-496a-9d24-a9885570d20b/desktop-1440.png', fullPage: false });
+    await page.waitForTimeout(200);
+    await checkViewportAudit(page, "Desktop 1440x900");
 
-    // Test simulation click: Headless Scraper
-    console.log("Testing Headless Scraper simulation click...");
+    if (SCREENSHOT_DIR) {
+      fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, "desktop-1440.png"),
+        fullPage: false,
+      });
+    }
+
+    // Sandbox interactions: test scenarios & tabs
     await page.click('button:has-text("2. Headless Scraper")');
-    await page.waitForTimeout(500);
-
-    // Verify 403 status is rendered
-    const statusText = await page.textContent('#sandbox');
-    if (!statusText.includes('403 DENIED')) {
+    await page.waitForTimeout(350);
+    const scraperText = await page.textContent("#sandbox");
+    if (!scraperText.includes("403 DENIED")) {
       throw new Error("Expected '403 DENIED' after selecting Headless Scraper");
     }
-    console.log("Headless scraper simulation verified: 403 DENIED present.");
 
-    // Test API Key Modal
-    console.log("Testing API Key modal trigger...");
-    await page.click('button:has-text("Get Free API Key")');
-    await page.waitForTimeout(300);
-    const modalText = await page.textContent('body');
-    if (!modalText.includes('Provision Developer API Key')) {
-      throw new Error("API Key modal failed to open");
+    await page.click('button[role="tab"]:has-text("Telemetry Signals")');
+    await page.waitForTimeout(150);
+    await page.click('button[role="tab"]:has-text("Evaluation Breakdown")');
+    await page.waitForTimeout(150);
+    await page.click('button:has-text("1. Current Browser Session")');
+    await page.waitForTimeout(350);
+    const liveText = await page.textContent("#sandbox");
+    if (!liveText.includes("LIVE_CLIENT_PROBE") && !liveText.includes("Canvas Entropy Hash")) {
+      throw new Error("Expected live browser session telemetry in sandbox");
     }
-    console.log("API Key modal verified.");
 
-    // Close modal
+    // Test Quickstart tabs
+    await page.click('#quickstart button[role="tab"]:has-text("Node.js (Express)")');
+    await page.waitForTimeout(100);
+
+    // Test Demo API Key Modal + accessible label check inside modal
+    await page.click('header button:has-text("Demo API Key")');
+    await page.waitForTimeout(200);
+    const modalText = await page.textContent('[role="dialog"]');
+    if (!modalText || !modalText.includes("Non-Functional")) {
+      throw new Error("Demo API Key modal failed to open with non-functional label");
+    }
+    await checkViewportAudit(page, "Desktop 1440x900 + Modal");
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, "desktop-modal.png"),
+        fullPage: false,
+      });
+    }
     await page.click('button:has-text("Done & Close")');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(200);
 
-    // 2. Tablet Test (768x1024)
-    console.log("Testing 768px Tablet layout...");
-    await page.setViewportSize({ width: 768, height: 1024 });
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: '/home/niloykumarmohonta/.gemini/antigravity/brain/7d5b3759-9523-496a-9d24-a9885570d20b/tablet-768.png', fullPage: false });
-
-    // 3. Mobile Test (390x844)
-    console.log("Testing 390px Mobile layout...");
+    // 2. Mobile 390x844
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(200);
+    await checkViewportAudit(page, "Mobile 390x844");
 
-    // Check horizontal overflow on mobile
-    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
-    const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
-    console.log(`Mobile viewport clientWidth: ${clientWidth}, scrollWidth: ${scrollWidth}`);
-    if (scrollWidth > clientWidth + 2) {
-      throw new Error(`Horizontal overflow on mobile! scrollWidth=${scrollWidth}, clientWidth=${clientWidth}`);
+    if (SCREENSHOT_DIR) {
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, "mobile-390.png"),
+        fullPage: false,
+      });
     }
-    console.log("Zero horizontal overflow verified on 390px mobile.");
 
-    await page.screenshot({ path: '/home/niloykumarmohonta/.gemini/antigravity/brain/7d5b3759-9523-496a-9d24-a9885570d20b/mobile-390.png', fullPage: false });
+    // 3. Reduced motion check (1440x900 and 390x844)
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(200);
+    const reducedState = await page.evaluate(() => {
+      const htmlStyle = getComputedStyle(document.documentElement);
+      const pingDot = document.querySelector(".animate-ping");
+      const pingStyle = pingDot ? getComputedStyle(pingDot) : null;
+      const hiddenSections = Array.from(document.querySelectorAll("section, main, header, footer"))
+        .filter((el) => parseFloat(getComputedStyle(el).opacity) === 0).length;
+      return {
+        scrollBehavior: htmlStyle.scrollBehavior,
+        pingAnimationName: pingStyle ? pingStyle.animationName : "none",
+        hiddenSections,
+      };
+    });
+    if (reducedState.scrollBehavior !== "auto") {
+      throw new Error(`Expected scroll-behavior: auto under reduced motion, got ${reducedState.scrollBehavior}`);
+    }
+    if (reducedState.pingAnimationName !== "none") {
+      throw new Error(`Expected .animate-ping animationName 'none' under reduced motion, got ${reducedState.pingAnimationName}`);
+    }
+    if (reducedState.hiddenSections > 0) {
+      throw new Error(`Found ${reducedState.hiddenSections} sections stranded at opacity: 0`);
+    }
+    await checkViewportAudit(page, "Reduced Motion 1440x900");
 
-    console.log("ALL SMOKE TESTS PASSED CLEANLY!");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+    await checkViewportAudit(page, "Reduced Motion 390x844");
+
+    if (consoleErrors.length > 0 || pageErrors.length > 0 || failedRequests.length > 0) {
+      throw new Error(
+        JSON.stringify({ consoleErrors, pageErrors, failedRequests }, null, 2)
+      );
+    }
+
+    console.log("ALL SMOKE CHECKS PASSED!");
   } finally {
     await browser.close();
-    preview.kill();
-  }
-
-  if (errors.length > 0) {
-    console.error("Test finished with console errors:", errors);
-    process.exit(1);
+    preview.kill("SIGTERM");
   }
 }
 
-run().catch(e => {
-  console.error("Test failed:", e);
+run().catch((err) => {
+  console.error("Smoke test failed:", err);
   process.exit(1);
 });

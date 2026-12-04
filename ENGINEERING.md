@@ -1,6 +1,6 @@
 # NOBOT ENGINEERING STANDARDS
 
-- Strict TypeScript: Full type-safety on all detection payload interfaces, API config types, and UI props.
-- Client Boundaries: Server Components for static documentation/marketing sections; isolate `'use client'` strictly to interactive demo widgets, tabs, and copy buttons.
-- Zero Horizontal Overflow: Strict viewport constraints (`max-w-6xl` or `max-w-7xl` container bounds, `overflow-x-hidden` on wrappers).
-- Accessibility: Valid keyboard navigation, accessible ARIA attributes on interactive code tabs and live test buttons.
+- JavaScript & React 19: Vite + React 19 JSX architecture with ESLint (`eslint-plugin-react`, `eslint-plugin-react-hooks`) verification.
+- Client-Side Telemetry Boundary: Genuine browser signals (`Canvas`, `WebGL`, `navigator`, `pointermove`) are evaluated locally with explicit fallbacks; simulated threat profiles and conceptual backend/TLS stages are clearly labeled as demos.
+- Zero Horizontal Overflow: Strict viewport constraints (`max-w-7xl` container bounds, `overflow-x-hidden` on body, `scrollWidth === innerWidth` across `390px` and `1440px`).
+- Accessibility & Reduced Motion: Labeled form controls, ARIA dialog/tablist semantics, and `@media (prefers-reduced-motion: reduce)` fallbacks.

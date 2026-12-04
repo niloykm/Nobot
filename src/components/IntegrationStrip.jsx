@@ -1,135 +1,133 @@
 import { useState } from "react";
-import { 
-  Terminal, 
-  Check, 
-  Copy, 
-  FileCode
-} from "lucide-react";
+import { Terminal, Check, Copy, FileCode } from "lucide-react";
 
 export default function IntegrationStrip() {
   const [activeFramework, setActiveFramework] = useState("nextjs");
   const [copiedSnippet, setCopiedSnippet] = useState(false);
-  const [copiedInstall, setCopiedInstall] = useState(false);
 
   const frameworks = {
     nextjs: {
       name: "Next.js (Edge)",
-      badge: "Edge Runtime",
-      install: "pnpm add @nobot/next",
-      filename: "middleware.ts",
-      description: "Intercept and challenge bots at the edge before route handlers or React Server Components execute.",
-      code: `import { nobotMiddleware } from "@nobot/next";
+      badge: "Conceptual Pattern",
+      filename: "middleware.ts (conceptual)",
+      description:
+        "Conceptual edge middleware shape showing how request telemetry headers can be verified before route handlers run.",
+      code: `// Conceptual integration pattern (demo reference — no published @nobot package)
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 
-export default nobotMiddleware({
-  apiKey: process.env.NOBOT_API_KEY!,
-  blockAction: "deny",       // "deny" (403) or "challenge" (silent PoW)
-  rateLimitPerMinute: 120,   // Per-IP burst threshold
-});
+export async function middleware(req: NextRequest) {
+  const token = req.headers.get("x-nobot-token");
+  if (!token) {
+    return NextResponse.json({ verdict: "CHALLENGE_REQUIRED" }, { status: 403 });
+  }
+  return NextResponse.next();
+}
 
 export const config = {
   matcher: ["/api/:path*", "/login", "/checkout"],
-};`
+};`,
     },
     express: {
       name: "Node.js (Express)",
-      badge: "Middleware",
-      install: "npm install @nobot/node",
-      filename: "server.js",
-      description: "Drop-in Express middleware that attaches bot telemetry to req.nobot with automated IP filtering.",
-      code: `import express from "express";
-import { nobot } from "@nobot/node";
+      badge: "Conceptual Pattern",
+      filename: "server.js (conceptual)",
+      description:
+        "Conceptual Express middleware validating a client-side telemetry token attached to login or checkout requests.",
+      code: `// Conceptual integration pattern (demo reference — no published @nobot package)
+import express from "express";
 
 const app = express();
 
-app.use(nobot({
-  secretKey: process.env.NOBOT_SECRET_KEY,
-  onError: (req, res, threat) => {
-    return res.status(403).json({ error: "Access Denied", reason: threat.type });
+function verifyTelemetryHeader(req, res, next) {
+  const token = req.get("x-nobot-token");
+  if (!token) {
+    return res.status(403).json({ error: "Missing telemetry token" });
   }
-}));
+  req.nobot = { verified: true };
+  next();
+}
 
-app.post("/api/auth/login", (req, res) => {
-  // Safe: Human score verified (req.nobot.botScore < 0.15)
-  res.json({ status: "success", verified: true });
-});`
+app.post("/api/auth/login", verifyTelemetryHeader, (req, res) => {
+  res.json({ status: "success", verified: req.nobot.verified });
+});`,
     },
     react: {
-      name: "React (Client SDK)",
-      badge: "Zero-Visual PoW",
-      install: "pnpm add @nobot/react",
-      filename: "App.tsx",
-      description: "Drop-in provider and client hook to generate lightweight cryptographic tokens for form submissions.",
-      code: `import { NoBotProvider, useBotProtection } from "@nobot/react";
+      name: "React (Client Probe)",
+      badge: "Browser Signals",
+      filename: "useClientProbe.jsx",
+      description:
+        "Client-side probe pattern collecting webdriver, Canvas, and WebGL signals locally without blocking form submission.",
+      code: `// Client-side browser probe pattern (matches this sandbox's local collector)
+import { collectClientTelemetry, evaluateClientHeuristics } from "./utils/clientTelemetry";
 
-function LoginForm() {
-  const { getVerificationToken, isEvaluating } = useBotProtection();
-
-  const handleLogin = async (e: React.FormEvent) => {
+export function LoginForm() {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    const token = await getVerificationToken(); // < 15ms WebAssembly PoW
-    await fetch("/api/login", {
-      method: "POST",
-      headers: { "x-nobot-token": token },
-      body: JSON.stringify({ email: "user@domain.com" })
-    });
+    const telemetry = collectClientTelemetry();
+    const verdict = evaluateClientHeuristics(telemetry);
+    // Attach verdict/signals to your own backend verification endpoint
+    console.log("Local heuristic verdict:", verdict);
   };
 
   return <form onSubmit={handleLogin}><button type="submit">Log In</button></form>;
-}`
+}`,
     },
     fastify: {
       name: "Fastify",
-      badge: "High Throughput",
-      install: "pnpm add @nobot/fastify",
-      filename: "app.ts",
-      description: "Asynchronous Fastify preHandler hook optimized for high-QPS JSON microservices.",
-      code: `import Fastify from "fastify";
-import nobotPlugin from "@nobot/fastify";
+      badge: "Conceptual Pattern",
+      filename: "app.js (conceptual)",
+      description:
+        "Conceptual Fastify preHandler hook checking telemetry tokens on high-volume JSON endpoints.",
+      code: `// Conceptual integration pattern (demo reference — no published @nobot package)
+import Fastify from "fastify";
 
 const server = Fastify({ logger: true });
 
-server.register(nobotPlugin, {
-  apiKey: process.env.NOBOT_API_KEY,
-  strictJA4: true, // Block clients with spoofed TLS signatures
+server.addHook("preHandler", async (request, reply) => {
+  if (!request.headers["x-nobot-token"]) {
+    return reply.code(403).send({ verdict: "DENIED", reason: "MISSING_TOKEN" });
+  }
 });
 
-server.post("/api/v1/orders", async (request, reply) => {
-  return { status: "processed", clientId: request.nobot.requestId };
-});`
+server.post("/api/v1/orders", async () => {
+  return { status: "processed" };
+});`,
     },
     python: {
       name: "Python (FastAPI)",
-      badge: "ASGI Middleware",
-      install: "pip install nobot-python",
-      filename: "main.py",
-      description: "FastAPI / Starlette ASGI middleware with async redis caching and JA4 signature verification.",
-      code: `from fastapi import FastAPI, Depends, HTTPException
-from nobot import NoBotGuard, BotThreat
+      badge: "Conceptual Pattern",
+      filename: "main.py (conceptual)",
+      description:
+        "Conceptual FastAPI dependency pattern enforcing header verification before sensitive handlers execute.",
+      code: `# Conceptual integration pattern (demo reference — no published nobot-python package)
+from fastapi import FastAPI, Depends, Header, HTTPException
 
 app = FastAPI()
-nobot = NoBotGuard(api_key=os.getenv("NOBOT_API_KEY"))
+
+async def verify_telemetry(x_nobot_token: str | None = Header(default=None)):
+    if not x_nobot_token:
+        raise HTTPException(status_code=403, detail="Telemetry token required")
+    return {"verified": True}
 
 @app.post("/api/checkout")
-async def checkout(verdict: dict = Depends(nobot.verify)):
-    if verdict["bot_score"] > 0.60:
-        raise HTTPException(status_code=403, detail="Automated Bot Detected")
-    return {"status": "order_placed", "latency": verdict["latency_ms"]}`
+async def checkout(verdict: dict = Depends(verify_telemetry)):
+    return {"status": "order_placed", "verified": verdict["verified"]}`,
     },
     script: {
-      name: "Vanilla HTML / CDN",
-      badge: "Drop-in Script",
-      install: "<!-- Drop in HTML <head> -->",
-      filename: "index.html",
-      description: "A single 3.8 KB async script tag that automatically protects all standard HTML form posts.",
-      code: `<!-- Place anywhere in your <head> or right before </body> -->
-<script 
-  src="https://cdn.nobot.dev/v1/nobot.min.js" 
-  data-site-key="nb_pk_live_891e4a2bc" 
+      name: "Vanilla HTML",
+      badge: "Conceptual Pattern",
+      filename: "index.html (conceptual)",
+      description:
+        "Conceptual script-tag integration showing how a lightweight browser probe attaches telemetry before form POSTs.",
+      code: `<!-- Conceptual integration pattern (example URL — not a live hosted CDN) -->
+<script
+  src="https://example.com/nobot-client.js"
+  data-demo-key="nb_demo_placeholder"
   data-auto-protect-forms="true"
-  async 
   defer>
-</script>`
-    }
+</script>`,
+    },
   };
 
   const current = frameworks[activeFramework];
@@ -140,33 +138,38 @@ async def checkout(verdict: dict = Depends(nobot.verify)):
     setTimeout(() => setCopiedSnippet(false), 2000);
   };
 
-  const handleCopyInstall = () => {
-    navigator.clipboard.writeText(current.install);
-    setCopiedInstall(true);
-    setTimeout(() => setCopiedInstall(false), 2000);
-  };
-
   return (
-    <section id="quickstart" className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-zinc-900">
+    <section
+      id="quickstart"
+      className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-zinc-900"
+    >
       <div className="max-w-3xl mb-8">
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-emerald-400 mb-3">
           <Terminal className="w-3.5 h-3.5 stroke-[1.5]" />
-          <span>ZERO INTEGRATION FRICTION</span>
+          <span>CONCEPTUAL INTEGRATION PATTERNS</span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-100 font-sans">
-          Deploy Bot Protection in Five Lines of Code
+          Reference Middleware &amp; Client Probe Blueprints
         </h2>
         <p className="text-sm sm:text-base text-zinc-400 mt-2">
-          Drop NoBot into your edge runtime, API gateway, or client application. Native bindings for Next.js, 
-          Node.js, Fastify, Python, and vanilla HTML.
+          Illustrative code patterns showing how passive browser telemetry
+          integrates with common frameworks. These snippets are conceptual
+          blueprints—no external npm or PyPI SDK packages are published.
         </p>
       </div>
 
       {/* Framework Selector Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-zinc-800 scrollbar-thin">
+      <div
+        role="tablist"
+        aria-label="Conceptual integration patterns"
+        className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-zinc-800 scrollbar-thin"
+      >
         {Object.entries(frameworks).map(([key, item]) => (
           <button
             key={key}
+            type="button"
+            role="tab"
+            aria-selected={activeFramework === key}
             onClick={() => setActiveFramework(key)}
             className={`px-3 py-2 rounded-md text-xs font-mono whitespace-nowrap transition-all flex items-center gap-2 ${
               activeFramework === key
@@ -175,11 +178,13 @@ async def checkout(verdict: dict = Depends(nobot.verify)):
             }`}
           >
             <span>{item.name}</span>
-            <span className={`text-[10px] px-1 py-0.2 rounded border ${
-              activeFramework === key
-                ? "bg-emerald-950/80 text-emerald-400 border-emerald-800/80"
-                : "bg-zinc-900 text-zinc-500 border-zinc-800"
-            }`}>
+            <span
+              className={`text-[10px] px-1 py-0.5 rounded border ${
+                activeFramework === key
+                  ? "bg-emerald-950/80 text-emerald-400 border-emerald-800/80"
+                  : "bg-zinc-900 text-zinc-500 border-zinc-800"
+              }`}
+            >
               {item.badge}
             </span>
           </button>
@@ -190,16 +195,19 @@ async def checkout(verdict: dict = Depends(nobot.verify)):
       <div className="mt-4 bg-zinc-900/90 border border-zinc-800 rounded-lg overflow-hidden shadow-xl">
         {/* Panel Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-zinc-950 border-b border-zinc-800 font-mono text-xs">
-          <div className="flex items-center gap-2 text-zinc-300">
-            <FileCode className="w-4 h-4 text-emerald-400 stroke-[1.5]" />
+          <div className="flex items-center gap-2 text-zinc-300 min-w-0">
+            <FileCode className="w-4 h-4 text-emerald-400 stroke-[1.5] shrink-0" />
             <span className="font-semibold">{current.filename}</span>
-            <span className="text-zinc-500">·</span>
-            <span className="text-zinc-400 hidden sm:inline">{current.description}</span>
+            <span className="text-zinc-500 hidden sm:inline">·</span>
+            <span className="text-zinc-400 hidden sm:inline truncate">
+              {current.description}
+            </span>
           </div>
 
           <button
+            type="button"
             onClick={handleCopyCode}
-            className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-zinc-300 hover:text-zinc-100 bg-zinc-900 border border-zinc-800 rounded-md transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1 text-xs text-zinc-300 hover:text-zinc-100 bg-zinc-900 border border-zinc-800 rounded-md transition-colors shrink-0"
           >
             {copiedSnippet ? (
               <>
@@ -215,18 +223,17 @@ async def checkout(verdict: dict = Depends(nobot.verify)):
           </button>
         </div>
 
-        {/* Install Command Sub-bar */}
-        <div className="flex items-center justify-between px-4 py-2 bg-zinc-950/70 border-b border-zinc-800/80 font-mono text-xs text-zinc-400">
-          <div className="flex items-center gap-2 overflow-x-auto">
-            <span className="text-emerald-400 font-bold">$</span>
-            <span className="text-zinc-200">{current.install}</span>
+        {/* Blueprint Notice Sub-bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-zinc-950/70 border-b border-zinc-800/80 font-mono text-xs text-zinc-400">
+          <div className="flex items-center gap-2">
+            <span className="text-amber-400 font-bold">NOTE</span>
+            <span className="text-zinc-300">
+              Conceptual API Blueprint · Not published to npm or PyPI
+            </span>
           </div>
-          <button
-            onClick={handleCopyInstall}
-            className="text-[11px] text-zinc-500 hover:text-zinc-300 ml-2 whitespace-nowrap"
-          >
-            {copiedInstall ? "Copied" : "Copy command"}
-          </button>
+          <span className="text-[11px] text-zinc-500">
+            Demo reference only
+          </span>
         </div>
 
         {/* Code Block */}
@@ -239,13 +246,13 @@ async def checkout(verdict: dict = Depends(nobot.verify)):
         {/* Env Variables Callout */}
         <div className="px-4 py-2.5 bg-zinc-950/90 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-zinc-400">
           <div className="flex items-center gap-2">
-            <span className="text-zinc-500">Config:</span>
+            <span className="text-zinc-500">Placeholder Env:</span>
             <code className="text-zinc-300 bg-zinc-900 px-1.5 py-0.5 rounded border border-zinc-800">
-              NOBOT_API_KEY=nb_live_9f82d1c6...
+              NOBOT_DEMO_KEY=nb_demo_placeholder
             </code>
           </div>
           <div className="text-zinc-500 text-[11px]">
-            Compatible with Cloudflare Workers, Vercel Edge, AWS Lambda@Edge, Fastly
+            Adaptable to Node.js, Edge runtimes, and ASGI services
           </div>
         </div>
       </div>
